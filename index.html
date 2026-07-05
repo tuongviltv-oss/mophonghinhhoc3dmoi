@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bộ công cụ Hình Học 3D — Cô Lê Tường Vi</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg-0:#070b14;
+    --bg-1:#0d1220;
+    --panel:#111830;
+    --panel-2:#0b1122;
+    --line: rgba(148,178,255,0.14);
+    --line-strong: rgba(148,178,255,0.28);
+    --ink:#e9edf7;
+    --ink-dim:#8b95b3;
+    --accent:#3fd0e0;
+    --accent-2:#a78bfa;
+    --amber:#f5b544;
+    --good:#57e3a3;
+    --font-display: 'Iowan Old Style','Palatino Linotype',Georgia,serif;
+    --font-ui: -apple-system, 'Segoe UI', 'Inter', Roboto, sans-serif;
+    --font-mono: 'SFMono-Regular', Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:
+      radial-gradient(1100px 700px at 78% -8%, rgba(63,208,224,0.10), transparent 60%),
+      radial-gradient(900px 600px at 5% 105%, rgba(167,139,250,0.10), transparent 60%),
+      var(--bg-0);
+    color:var(--ink); font-family:var(--font-ui);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex; align-items:center; gap:14px;
+    padding:14px 22px; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    flex-shrink:0;
+  }
+  .glyph{
+    width:38px;height:38px;border-radius:10px;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    display:flex;align-items:center;justify-content:center;
+    font-size:19px; flex-shrink:0;
+    box-shadow:0 4px 18px rgba(63,208,224,0.25);
+  }
+  header h1{
+    margin:0; font-family:var(--font-display); font-weight:600;
+    font-size:19px; letter-spacing:0.2px; color:#fff;
+  }
+  header p{margin:1px 0 0; font-size:12px; color:var(--ink-dim); letter-spacing:0.3px;}
+  .credit-pill{
+    margin-left:auto; font-size:11px; color:var(--ink-dim);
+    border:1px solid var(--line); padding:6px 12px; border-radius:99px;
+    letter-spacing:0.4px; white-space:nowrap;
+  }
+  .credit-pill b{color:var(--accent); font-weight:600;}
+
+  /* ---------- LAYOUT ---------- */
+  .layout{ flex:1; display:flex; min-height:0; }
+  aside{
+    width:320px; flex-shrink:0; overflow-y:auto; padding:18px 16px 30px;
+    border-right:1px solid var(--line);
+    background:linear-gradient(180deg, var(--panel-2), var(--bg-1));
+  }
+  aside::-webkit-scrollbar{width:8px;}
+  aside::-webkit-scrollbar-thumb{background:var(--line-strong); border-radius:10px;}
+
+  .block{margin-bottom:20px;}
+  .eyebrow{
+    font-size:10.5px; text-transform:uppercase; letter-spacing:1.4px;
+    color:var(--ink-dim); margin:0 0 10px; font-weight:700;
+  }
+
+  /* mode tabs */
+  .tabs{display:flex; gap:8px;}
+  .tab{
+    flex:1; text-align:center; padding:10px 6px; border-radius:10px;
+    border:1px solid var(--line); background:var(--panel);
+    font-size:12.5px; font-weight:600; color:var(--ink-dim); cursor:pointer;
+    transition:all .15s ease;
+  }
+  .tab.active{ color:#07131a; background:linear-gradient(135deg, var(--accent), #7fe6ef); border-color:transparent; box-shadow:0 4px 14px rgba(63,208,224,0.30);}
+
+  /* shape grid */
+  .shape-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .shape-btn{
+    border:1px solid var(--line); background:var(--panel); border-radius:12px;
+    padding:12px 4px 9px; text-align:center; cursor:pointer; color:var(--ink-dim);
+    transition:all .15s ease; display:flex; flex-direction:column; align-items:center; gap:6px;
+  }
+  .shape-btn svg{width:26px;height:26px;}
+  .shape-btn span{font-size:11px; font-weight:600; letter-spacing:.2px;}
+  .shape-btn:hover{border-color:var(--line-strong); transform:translateY(-1px);}
+  .shape-btn.active{ border-color:var(--accent); background:rgba(63,208,224,0.10); color:#fff; box-shadow: inset 0 0 0 1px rgba(63,208,224,0.35);}
+  .shape-btn.active svg{filter:drop-shadow(0 0 6px rgba(63,208,224,0.6));}
+
+  /* generic control card */
+  .card{
+    border:1px solid var(--line); background:var(--panel);
+    border-radius:14px; padding:14px 14px 16px;
+  }
+  .field{margin-bottom:14px;}
+  .field:last-child{margin-bottom:0;}
+  .field-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;}
+  .field-head label{font-size:12.5px; color:#cfd7f0; font-weight:600; display:flex; align-items:center; gap:6px;}
+  .field-head .val{
+    font-family:var(--font-mono); font-size:12px; color:var(--bg-0); font-weight:700;
+    background:var(--accent); padding:2px 9px; border-radius:7px; min-width:44px; text-align:center;
+  }
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:5px; border-radius:99px;
+    background:linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--pct,50%), rgba(255,255,255,0.10) var(--pct,50%));
+    outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:17px; height:17px; border-radius:50%;
+    background:#fff; border:3px solid var(--accent); cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.4);
+  }
+  input[type=range]:disabled{opacity:.3; cursor:not-allowed;}
+  .range-labels{display:flex; justify-content:space-between; font-size:10px; color:var(--ink-dim); margin-top:4px;}
+  .hint-disabled{font-size:11px; color:var(--ink-dim); font-style:italic; margin-top:6px; line-height:1.5;}
+
+  .auto-row{ display:flex; align-items:center; gap:10px; margin-bottom:14px;}
+  .btn-ghost{
+    flex-shrink:0; display:flex; align-items:center; gap:6px; padding:8px 12px;
+    border:1px solid var(--line-strong); background:rgba(255,255,255,0.03); color:var(--ink);
+    border-radius:9px; font-size:12px; font-weight:600; cursor:pointer;
+  }
+  .btn-ghost:hover{border-color:var(--accent); color:var(--accent);}
+
+  /* toggle chips (vertices/edges/faces) */
+  .chip-row{display:flex; flex-direction:column; gap:8px;}
+  .chip{
+    display:flex; align-items:center; justify-content:space-between;
+    border:1px solid var(--line); background:var(--panel-2); border-radius:10px;
+    padding:9px 12px; cursor:pointer; transition:all .15s ease;
+  }
+  .chip .left{display:flex; align-items:center; gap:9px; font-size:12.5px; font-weight:600; color:#cfd7f0;}
+  .dot{width:10px;height:10px;border-radius:3px; flex-shrink:0;}
+  .chip .count{font-family:var(--font-mono); font-size:11.5px; color:var(--ink-dim);}
+  .chip.on{border-color:var(--line-strong); background:rgba(255,255,255,0.045);}
+  .switch{width:32px;height:18px;border-radius:99px;background:rgba(255,255,255,0.12); position:relative; flex-shrink:0;}
+  .switch::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#8b95b3;transition:all .15s ease;}
+  .chip.on .switch{background:var(--accent);}
+  .chip.on .switch::after{left:16px; background:#07131a;}
+
+  /* formula card (thể tích mode) */
+  .formula-title{font-family:var(--font-display); font-size:16px; color:#fff; margin:0 0 3px;}
+  .formula-sub{font-size:11.5px; color:var(--ink-dim); margin:0 0 14px;}
+  .formula-line{
+    display:flex; justify-content:space-between; align-items:baseline;
+    padding:11px 0; border-top:1px dashed var(--line);
+  }
+  .formula-line:first-of-type{border-top:none;}
+  .formula-line .fname{font-size:12.5px; color:var(--ink-dim);}
+  .formula-line .fexpr{font-family:var(--font-mono); font-size:12px; color:#9fb0e0;}
+  .formula-line .fval{font-family:var(--font-mono); font-size:16px; font-weight:700; color:var(--good);}
+
+  .tip{
+    font-size:11.5px; line-height:1.6; color:var(--ink-dim);
+    border-left:2px solid var(--accent-2); padding:2px 0 2px 11px;
+  }
+
+  /* ---------- MAIN VIEWER ---------- */
+  main{ flex:1; position:relative; min-width:0; }
+  #canvas-wrap{position:absolute; inset:0;}
+  canvas{display:block; width:100%; height:100%;}
+
+  .title-pill{
+    position:absolute; top:22px; left:50%; transform:translateX(-50%);
+    border:1px solid var(--line-strong); background:rgba(11,17,34,0.72); backdrop-filter:blur(8px);
+    padding:10px 26px; border-radius:99px; font-family:var(--font-display);
+    font-size:15px; letter-spacing:1px; text-transform:uppercase; color:#fff;
+    box-shadow:0 8px 24px rgba(0,0,0,0.35);
+  }
+
+  .view-controls{
+    position:absolute; top:22px; right:22px; display:flex; gap:8px;
+  }
+  .icon-btn{
+    width:38px;height:38px; border-radius:10px; border:1px solid var(--line-strong);
+    background:rgba(11,17,34,0.72); backdrop-filter:blur(8px); color:var(--ink);
+    display:flex;align-items:center;justify-content:center; cursor:pointer;
+  }
+  .icon-btn:hover{border-color:var(--accent); color:var(--accent);}
+  .icon-btn.active{background:var(--accent); color:#07131a; border-color:transparent;}
+
+  .bottom-hint{
+    position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+    font-size:11.5px; color:var(--ink-dim); display:flex; gap:18px; align-items:center;
+    white-space:nowrap;
+  }
+  .bottom-hint span{display:flex; align-items:center; gap:6px;}
+
+  footer{
+    flex-shrink:0; text-align:center; padding:9px; font-size:12px; color:var(--ink-dim);
+    border-top:1px solid var(--line); background:var(--bg-1); letter-spacing:.2px;
+  }
+  footer b{color:var(--accent-2); font-weight:700;}
+
+  @media (max-width: 820px){
+    .layout{flex-direction:column;}
+    aside{width:100%; border-right:none; border-bottom:1px solid var(--line); max-height:46vh;}
+    .title-pill{font-size:12px; padding:8px 16px;}
+    .bottom-hint{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="glyph">🧊</div>
+  <div>
+    <h1>Bộ công cụ Hình Học 3D</h1>
+    <p>Khám phá khối lập phương, hộp, chóp, cầu, trụ, nón một cách trực quan</p>
+  </div>
+  <div class="credit-pill">Phát triển bởi <b>Cô Lê Tường Vi</b></div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="block">
+      <p class="eyebrow">Chế độ</p>
+      <div class="tabs">
+        <div class="tab active" data-mode="explore">🔍 Khám phá</div>
+        <div class="tab" data-mode="volume">📐 Thể tích</div>
+      </div>
+    </div>
+
+    <div class="block">
+      <p class="eyebrow">Chọn hình khối</p>
+      <div class="shape-grid" id="shapeGrid"></div>
+    </div>
+
+    <div class="block">
+      <p class="eyebrow">Điều chỉnh</p>
+      <div class="card">
+        <div class="auto-row">
+          <button class="btn-ghost" id="autoBtn">▶ Tự động</button>
+          <input type="range" id="speedRange" min="0.2" max="3" step="0.1" value="1" style="flex:1">
+        </div>
+        <div class="field" id="unfoldField">
+          <div class="field-head"><label>🔓 Mở khối / Trải hình</label><span class="val" id="unfoldVal">0%</span></div>
+          <input type="range" id="unfoldRange" min="0" max="100" step="1" value="0">
+          <div class="range-labels"><span>Đóng</span><span>Mở</span></div>
+          <p class="hint-disabled" id="unfoldHint" style="display:none;"></p>
+        </div>
+        <div id="dimFields"></div>
+        <div class="field">
+          <div class="field-head"><label>👁 Độ trong suốt</label><span class="val" id="opacVal">0.85</span></div>
+          <input type="range" id="opacRange" min="0.1" max="1" step="0.01" value="0.85">
+        </div>
+      </div>
+    </div>
+
+    <div class="block" id="exploreBlock">
+      <p class="eyebrow">Thành phần</p>
+      <div class="chip-row" id="chipRow"></div>
+    </div>
+
+    <div class="block" id="volumeBlock" style="display:none;">
+      <div class="card">
+        <p class="formula-title" id="volTitle">Hình lập phương</p>
+        <p class="formula-sub">Công thức tính dựa trên số đo hiện tại</p>
+        <div class="formula-line">
+          <span class="fname">Thể tích (V)</span>
+          <span class="fexpr" id="volExpr">a³</span>
+          <span class="fval" id="volVal">—</span>
+        </div>
+        <div class="formula-line">
+          <span class="fname">Diện tích toàn phần (S)</span>
+          <span class="fexpr" id="areaExpr">6a²</span>
+          <span class="fval" id="areaVal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="block">
+      <p class="eyebrow">Mẹo sử dụng</p>
+      <p class="tip">Kéo chuột trên hình để xoay theo mọi góc. Cuộn để phóng to / thu nhỏ. Bật <b>Trải hình</b> để xem hình khối "bung" thành mặt phẳng — cách tuyệt vời để hiểu diện tích toàn phần.</p>
+    </div>
+  </aside>
+
+  <main>
+    <div id="canvas-wrap"></div>
+    <div class="title-pill" id="titlePill">HÌNH LẬP PHƯƠNG</div>
+    <div class="view-controls">
+      <div class="icon-btn" id="wireBtn" title="Chỉ xem khung">◇</div>
+      <div class="icon-btn" id="resetBtn" title="Đặt lại góc nhìn">⟳</div>
+    </div>
+    <div class="bottom-hint">
+      <span>🖱 Kéo để xoay</span>
+      <span>◈ Cuộn để zoom</span>
+    </div>
+  </main>
+</div>
+
+<footer>💠 Bộ công cụ Hình Học 3D — Phát triển bởi <b>Cô Lê Tường Vi</b></footer>
+
+<script>
+/* ======================= THREE.JS SCENE SETUP ======================= */
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth/wrap.clientHeight, 0.1, 500);
+let camDist = 16;
+camera.position.set(0, 0, camDist);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+wrap.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const dl1 = new THREE.DirectionalLight(0xffffff, 0.9); dl1.position.set(6,10,8); scene.add(dl1);
+const dl2 = new THREE.DirectionalLight(0x88aaff, 0.35); dl2.position.set(-8,-4,-6); scene.add(dl2);
+
+const grid = new THREE.GridHelper(40, 40, 0x2a3a66, 0x18213f);
+grid.position.y = -4.2;
+scene.add(grid);
+
+const world = new THREE.Group();
+scene.add(world);
+const shapeGroup = new THREE.Group();
+world.add(shapeGroup);
+
+/* orbit (manual drag rotate) */
+let rotX = -0.35, rotY = 0.55;
+world.rotation.set(rotX, rotY, 0);
+let dragging=false, lastX=0, lastY=0;
+renderer.domElement.addEventListener('pointerdown', e=>{dragging=true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId);});
+window.addEventListener('pointerup', ()=>dragging=false);
+window.addEventListener('pointermove', e=>{
+  if(!dragging) return;
+  const dx=e.clientX-lastX, dy=e.clientY-lastY;
+  lastX=e.clientX; lastY=e.clientY;
+  rotY += dx*0.006; rotX += dy*0.006;
+  rotX = Math.max(-1.35, Math.min(1.35, rotX));
+});
+renderer.domElement.addEventListener('wheel', e=>{
+  e.preventDefault();
+  camDist += e.deltaY*0.01;
+  camDist = Math.max(5, Math.min(38, camDist));
+}, {passive:false});
+
+let autoPlay=false, autoSpeed=1;
+
+function resize(){
+  camera.aspect = wrap.clientWidth/wrap.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+}
+window.addEventListener('resize', resize);
+
+/* ======================= PALETTE ======================= */
+const PALETTE = [0x3fd0e0, 0xa78bfa, 0xf5b544, 0x5b8def, 0xf5b544, 0x3fd0e0];
+const EDGE_COLOR = 0xffffff;
+const VERTEX_COLOR = 0xff5566;
+
+/* ======================= GEOMETRY HELPERS ======================= */
+function lerp(a,b,t){return a+(b-a)*t;}
+
+function makeQuadFace(color, opacity){
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+  geo.setIndex([0,1,2,0,2,3]);
+  const mat = new THREE.MeshStandardMaterial({color, transparent:true, opacity, side:THREE.DoubleSide, roughness:0.5, metalness:0.05});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.count = 4;
+  return mesh;
+}
+function makeTriFace(color, opacity){
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  geo.setIndex([0,1,2]);
+  const mat = new THREE.MeshStandardMaterial({color, transparent:true, opacity, side:THREE.DoubleSide, roughness:0.5, metalness:0.05});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.count = 3;
+  return mesh;
+}
+function setFacePositions(mesh, folded, net, t){
+  const arr = mesh.geometry.attributes.position.array;
+  const n = mesh.userData.count;
+  for(let i=0;i<n;i++){
+    arr[i*3]   = lerp(folded[i*3],   net[i*3],   t);
+    arr[i*3+1] = lerp(folded[i*3+1], net[i*3+1], t);
+    arr[i*3+2] = lerp(folded[i*3+2], net[i*3+2], t);
+  }
+  mesh.geometry.attributes.position.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
+}
+
+/* ---- BOX / CUBE net (generalizes cube) ---- */
+function buildBoxData(hx,hy,hz){
+  const faces = [];
+  // front
+  faces.push({
+    folded:[-hx,-hy,hz, hx,-hy,hz, hx,hy,hz, -hx,hy,hz],
+    net:[-hx,-hy,0, hx,-hy,0, hx,hy,0, -hx,hy,0]
+  });
+  // back  (net center: 2*(hx+hz), 0)
+  {
+    const cx = 2*(hx+hz);
+    faces.push({
+      folded:[hx,-hy,-hz, -hx,-hy,-hz, -hx,hy,-hz, hx,hy,-hz],
+      net:[cx+hx,-hy,0, cx-hx,-hy,0, cx-hx,hy,0, cx+hx,hy,0]
+    });
+  }
+  // right (net center: hx+hz, 0)
+  {
+    const cx = hx+hz;
+    faces.push({
+      folded:[hx,-hy,hz, hx,-hy,-hz, hx,hy,-hz, hx,hy,hz],
+      net:[cx-hz,-hy,0, cx+hz,-hy,0, cx+hz,hy,0, cx-hz,hy,0]
+    });
+  }
+  // left (net center: -(hx+hz), 0)
+  {
+    const cx = -(hx+hz);
+    faces.push({
+      folded:[-hx,-hy,-hz, -hx,-hy,hz, -hx,hy,hz, -hx,hy,-hz],
+      net:[cx-hz,-hy,0, cx+hz,-hy,0, cx+hz,hy,0, cx-hz,hy,0]
+    });
+  }
+  // top (net center: 0, hy+hz)
+  {
+    const cy = hy+hz;
+    faces.push({
+      folded:[-hx,hy,hz, hx,hy,hz, hx,hy,-hz, -hx,hy,-hz],
+      net:[-hx,cy-hz,0, hx,cy-hz,0, hx,cy+hz,0, -hx,cy+hz,0]
+    });
+  }
+  // bottom (net center: 0, -(hy+hz))
+  {
+    const cy = -(hy+hz);
+    faces.push({
+      folded:[-hx,-hy,-hz, hx,-hy,-hz, hx,-hy,hz, -hx,-hy,hz],
+      net:[-hx,cy-hz,0, hx,cy-hz,0, hx,cy+hz,0, -hx,cy+hz,0]
+    });
+  }
+  return faces;
+}
+
+function buildPyramidData(a,h){
+  const half=a/2, l=Math.sqrt(h*h+half*half);
+  const P1=[-half,0,-half], P2=[half,0,-half], P3=[half,0,half], P4=[-half,0,half];
+  const A=[0,h,0];
+  // net mapping: netx=x, nety=-z
+  const N=(p)=>[p[0], -p[2], 0];
+  const N1=N(P1), N2=N(P2), N3=N(P3), N4=N(P4);
+  const base = { folded:[...P1,...P2,...P3,...P4], net:[...N1,...N2,...N3,...N4] };
+  const north = { folded:[...P1,...P2,...A], net:[...N1,...N2, 0, half+l, 0] };
+  const east  = { folded:[...P2,...P3,...A], net:[...N2,...N3, half+l,0,0] };
+  const south = { folded:[...P3,...P4,...A], net:[...N3,...N4, 0,-half-l,0] };
+  const west  = { folded:[...P4,...P1,...A], net:[...N4,...N1, -half-l,0,0] };
+  return {base, tris:[north,east,south,west]};
+}
+
+/* ======================= STATE ======================= */
+let currentShape = 'cube';
+let mode = 'explore';
+let showVerts=true, showEdges=true, showFaces=true, wireOnly=false;
+let unfoldT = 0;
+let opacity = 0.85;
+let dims = {
+  cube:{a:4.5},
+  box:{w:5, h:3.5, d:3},
+  pyramid:{a:4.5, h:4},
+  sphere:{r:2.6},
+  cylinder:{r:2.2, h:4.5},
+  cone:{r:2.4, h:4.5}
+};
+
+const SHAPES = [
+  {id:'cube', label:'LP', name:'Hình lập phương', unfoldable:true, icon:cubeIcon()},
+  {id:'box', label:'Hộp', name:'Hình hộp chữ nhật', unfoldable:true, icon:boxIcon()},
+  {id:'pyramid', label:'Chóp', name:'Hình chóp tứ giác', unfoldable:true, icon:pyramidIcon()},
+  {id:'sphere', label:'Cầu', name:'Hình cầu', unfoldable:false, icon:sphereIcon()},
+  {id:'cylinder', label:'Trụ', name:'Hình trụ', unfoldable:false, icon:cylinderIcon()},
+  {id:'cone', label:'Nón', name:'Hình nón', unfoldable:false, icon:coneIcon()}
+];
+function cubeIcon(){return `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2 L21 7 V17 L12 22 L3 17 V7 Z" stroke="currentColor" stroke-width="1.4"/><path d="M3 7 L12 12 L21 7 M12 12 V22" stroke="currentColor" stroke-width="1.4"/></svg>`;}
+function boxIcon(){return `<svg viewBox="0 0 24 24" fill="none"><path d="M3 8 L12 4 L21 8 V17 L12 21 L3 17 Z" stroke="currentColor" stroke-width="1.4"/><path d="M3 8 L12 12 L21 8 M12 12 V21" stroke="currentColor" stroke-width="1.4"/></svg>`;}
+function pyramidIcon(){return `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2 L22 19 H2 Z" stroke="currentColor" stroke-width="1.4"/><path d="M12 2 L12 19 M7 19 L12 12 L17 19" stroke="currentColor" stroke-width="1.2"/></svg>`;}
+function sphereIcon(){return `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.4"/><ellipse cx="12" cy="12" rx="9" ry="3.2" stroke="currentColor" stroke-width="1.1"/></svg>`;}
+function cylinderIcon(){return `<svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="8" ry="3" stroke="currentColor" stroke-width="1.4"/><path d="M4 5.5 V18.5 M20 5.5 V18.5" stroke="currentColor" stroke-width="1.4"/><ellipse cx="12" cy="18.5" rx="8" ry="3" stroke="currentColor" stroke-width="1.4"/></svg>`;}
+function coneIcon(){return `<svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="18" rx="9" ry="3" stroke="currentColor" stroke-width="1.4"/><path d="M12 2 L3.5 17.2 M12 2 L20.5 17.2" stroke="currentColor" stroke-width="1.4"/></svg>`;}
+
+/* ======================= BUILD SHAPES ======================= */
+let vertexMarkers = [];
+let edgeLines = null;
+
+function clearShape(){
+  while(shapeGroup.children.length) shapeGroup.remove(shapeGroup.children[0]);
+  vertexMarkers = [];
+  edgeLines = null;
+}
+
+function addVertexMarker(x,y,z){
+  const geo = new THREE.SphereGeometry(0.11, 14, 14);
+  const mat = new THREE.MeshBasicMaterial({color:VERTEX_COLOR});
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x,y,z);
+  shapeGroup.add(m);
+  vertexMarkers.push(m);
+}
+
+function addEdgesFromGeometry(geo){
+  const eg = new THREE.EdgesGeometry(geo, 1);
+  const mat = new THREE.LineBasicMaterial({color:EDGE_COLOR, linewidth:2});
+  const lines = new THREE.LineSegments(eg, mat);
+  shapeGroup.add(lines);
+  return lines;
+}
+
+let boxFaceMeshes = [];
+function buildBoxLike(hx,hy,hz){
+  clearShape();
+  const data = buildBoxData(hx,hy,hz);
+  boxFaceMeshes = [];
+  data.forEach((f,i)=>{
+    const mesh = makeQuadFace(PALETTE[i%PALETTE.length], opacity);
+    setFacePositions(mesh, f.folded, f.net, unfoldT);
+    mesh.userData.folded = f.folded; mesh.userData.net = f.net;
+    shapeGroup.add(mesh);
+    boxFaceMeshes.push(mesh);
+  });
+  // vertices from folded corners (dedupe)
+  const seen = new Set();
+  data.forEach(f=>{
+    for(let i=0;i<4;i++){
+      const x=f.folded[i*3].toFixed(2), y=f.folded[i*3+1].toFixed(2), z=f.folded[i*3+2].toFixed(2);
+      const key = x+','+y+','+z;
+      if(!seen.has(key)){ seen.add(key); addVertexMarker(+x,+y,+z); }
+    }
+  });
+  // edges via box wireframe geometry (only correct at t=0, we hide when unfolding)
+  const boxGeo = new THREE.BoxGeometry(hx*2,hy*2,hz*2);
+  edgeLines = addEdgesFromGeometry(boxGeo);
+  boxGeo.dispose();
+  applyDisplayToggles();
+  applyUnfold();
+}
+
+let pyrFaceMeshes = [];
+function buildPyramidShape(a,h){
+  clearShape();
+  const data = buildPyramidData(a,h);
+  pyrFaceMeshes = [];
+  const base = makeQuadFace(PALETTE[4], opacity);
+  setFacePositions(base, data.base.folded, data.base.net, unfoldT);
+  base.userData.folded = data.base.folded; base.userData.net = data.base.net;
+  shapeGroup.add(base); pyrFaceMeshes.push(base);
+  data.tris.forEach((f,i)=>{
+    const mesh = makeTriFace(PALETTE[i%PALETTE.length], opacity);
+    setFacePositions(mesh, f.folded, f.net, unfoldT);
+    mesh.userData.folded = f.folded; mesh.userData.net = f.net;
+    shapeGroup.add(mesh); pyrFaceMeshes.push(mesh);
+  });
+  // vertices: 4 base corners + apex
+  const half=a/2;
+  [[-half,0,-half],[half,0,-half],[half,0,half],[-half,0,half],[0,h,0]].forEach(p=>addVertexMarker(...p));
+  // edges: build a light custom edge set (base square + 4 slant edges)
+  const pts = [
+    [-half,0,-half],[half,0,-half], [half,0,-half],[half,0,half],
+    [half,0,half],[-half,0,half], [-half,0,half],[-half,0,-half],
+    [-half,0,-half],[0,h,0], [half,0,-half],[0,h,0],
+    [half,0,half],[0,h,0], [-half,0,half],[0,h,0]
+  ];
+  const flat = new Float32Array(pts.flat());
+  const eg = new THREE.BufferGeometry();
+  eg.setAttribute('position', new THREE.BufferAttribute(flat,3));
+  edgeLines = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:EDGE_COLOR}));
+  shapeGroup.add(edgeLines);
+  applyDisplayToggles();
+  applyUnfold();
+}
+
+let curvedMesh=null, curvedWire=null;
+function buildCurved(kind, params){
+  clearShape();
+  let geo, apexPts=[];
+  if(kind==='sphere'){
+    geo = new THREE.SphereGeometry(params.r, 32, 24);
+  } else if(kind==='cylinder'){
+    geo = new THREE.CylinderGeometry(params.r, params.r, params.h, 36);
+  } else if(kind==='cone'){
+    geo = new THREE.ConeGeometry(params.r, params.h, 36);
+    apexPts.push([0, params.h/2, 0]);
+  }
+  const mat = new THREE.MeshStandardMaterial({color:PALETTE[0], transparent:true, opacity, side:THREE.DoubleSide, roughness:0.45, metalness:0.08});
+  curvedMesh = new THREE.Mesh(geo, mat);
+  shapeGroup.add(curvedMesh);
+  const wgeo = new THREE.WireframeGeometry(geo);
+  curvedWire = new THREE.LineSegments(wgeo, new THREE.LineBasicMaterial({color:EDGE_COLOR, transparent:true, opacity:0.5}));
+  shapeGroup.add(curvedWire);
+  edgeLines = curvedWire;
+  apexPts.forEach(p=>addVertexMarker(...p));
+  applyDisplayToggles();
+}
+
+function applyUnfold(){
+  const t = unfoldT;
+  if(currentShape==='cube' || currentShape==='box'){
+    boxFaceMeshes.forEach(m=> setFacePositions(m, m.userData.folded, m.userData.net, t));
+  } else if(currentShape==='pyramid'){
+    pyrFaceMeshes.forEach(m=> setFacePositions(m, m.userData.folded, m.userData.net, t));
+  }
+  // hide vertices/edges while mid-unfold (only valid at t=0)
+  const foldedOnly = t < 0.02;
+  vertexMarkers.forEach(v=> v.visible = showVerts && foldedOnly && mode==='explore');
+  if(edgeLines && (currentShape==='cube'||currentShape==='box'||currentShape==='pyramid')){
+    edgeLines.visible = showEdges && foldedOnly && mode==='explore';
+  }
+}
+
+function applyDisplayToggles(){
+  const isCurved = ['sphere','cylinder','cone'].includes(currentShape);
+  const foldedOnly = unfoldT < 0.02;
+  vertexMarkers.forEach(v=> v.visible = showVerts && mode==='explore' && (isCurved || foldedOnly));
+  if(edgeLines) edgeLines.visible = showEdges && mode==='explore' && (isCurved || foldedOnly);
+
+  const faceMeshes = currentShape==='cube'||currentShape==='box' ? boxFaceMeshes
+                    : currentShape==='pyramid' ? pyrFaceMeshes
+                    : curvedMesh ? [curvedMesh] : [];
+  faceMeshes.forEach(m=>{
+    m.visible = wireOnly ? false : (mode!=='explore' ? true : showFaces);
+    m.material.opacity = opacity;
+  });
+  if(curvedWire) curvedWire.visible = wireOnly ? true : (edgeLines? edgeLines.visible : false);
+}
+
+function rebuildShape(){
+  if(currentShape==='cube'){
+    const a = dims.cube.a; buildBoxLike(a/2,a/2,a/2);
+  } else if(currentShape==='box'){
+    const {w,h,d} = dims.box; buildBoxLike(w/2,h/2,d/2);
+  } else if(currentShape==='pyramid'){
+    const {a,h} = dims.pyramid; buildPyramidShape(a,h);
+  } else if(currentShape==='sphere'){
+    buildCurved('sphere', dims.sphere);
+  } else if(currentShape==='cylinder'){
+    buildCurved('cylinder', dims.cylinder);
+  } else if(currentShape==='cone'){
+    buildCurved('cone', dims.cone);
+  }
+  frameCamera();
+  updateInfoPanels();
+}
+
+function frameCamera(){
+  const box = new THREE.Box3().setFromObject(shapeGroup);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z, 1);
+  camDist = Math.max(9, maxDim*2.1);
+}
+
+/* ======================= UI: SHAPE GRID ======================= */
+const shapeGrid = document.getElementById('shapeGrid');
+SHAPES.forEach(s=>{
+  const el = document.createElement('div');
+  el.className = 'shape-btn' + (s.id===currentShape?' active':'');
+  el.dataset.id = s.id;
+  el.innerHTML = s.icon + `<span>${s.label}</span>`;
+  el.addEventListener('click', ()=>{
+    currentShape = s.id;
+    document.querySelectorAll('.shape-btn').forEach(b=>b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('titlePill').textContent = s.name.toUpperCase();
+    unfoldT = 0; document.getElementById('unfoldRange').value = 0; document.getElementById('unfoldVal').textContent='0%';
+    buildDimFields();
+    rebuildShape();
+    updateUnfoldAvailability();
+  });
+  shapeGrid.appendChild(el);
+});
+
+/* ======================= UI: DIM FIELDS ======================= */
+const dimFieldsEl = document.getElementById('dimFields');
+function dimSlider(id, label, unit, min, max, step, value){
+  return `<div class="field">
+    <div class="field-head"><label>📏 ${label}</label><span class="val" id="${id}Val">${value}${unit}</span></div>
+    <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}">
+    <div class="range-labels"><span>${min}${unit}</span><span>${max}${unit}</span></div>
+  </div>`;
+}
+function buildDimFields(){
+  let html = '';
+  if(currentShape==='cube'){
+    html = dimSlider('a1','Cạnh (a)','cm',1,8,0.1,dims.cube.a);
+  } else if(currentShape==='box'){
+    html = dimSlider('a1','Chiều dài (w)','cm',1,8,0.1,dims.box.w)
+         + dimSlider('a2','Chiều rộng (d)','cm',1,8,0.1,dims.box.d)
+         + dimSlider('a3','Chiều cao (h)','cm',1,8,0.1,dims.box.h);
+  } else if(currentShape==='pyramid'){
+    html = dimSlider('a1','Cạnh đáy (a)','cm',1,8,0.1,dims.pyramid.a)
+         + dimSlider('a2','Chiều cao (h)','cm',1,8,0.1,dims.pyramid.h);
+  } else if(currentShape==='sphere'){
+    html = dimSlider('a1','Bán kính (r)','cm',1,6,0.1,dims.sphere.r);
+  } else if(currentShape==='cylinder'){
+    html = dimSlider('a1','Bán kính (r)','cm',1,5,0.1,dims.cylinder.r)
+         + dimSlider('a2','Chiều cao (h)','cm',1,8,0.1,dims.cylinder.h);
+  } else if(currentShape==='cone'){
+    html = dimSlider('a1','Bán kính (r)','cm',1,5,0.1,dims.cone.r)
+         + dimSlider('a2','Chiều cao (h)','cm',1,8,0.1,dims.cone.h);
+  }
+  dimFieldsEl.innerHTML = html;
+  bindDimSliders();
+}
+function bindDimSliders(){
+  const ids = ['a1','a2','a3'];
+  ids.forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('input', ()=>{
+      document.getElementById(id+'Val').textContent = (+el.value).toFixed(1)+'cm';
+      writeDims();
+      rebuildShape();
+    });
+  });
+}
+function writeDims(){
+  const v = id => { const e=document.getElementById(id); return e? +e.value : null; };
+  if(currentShape==='cube') dims.cube.a = v('a1');
+  else if(currentShape==='box'){ dims.box.w=v('a1'); dims.box.d=v('a2'); dims.box.h=v('a3'); }
+  else if(currentShape==='pyramid'){ dims.pyramid.a=v('a1'); dims.pyramid.h=v('a2'); }
+  else if(currentShape==='sphere') dims.sphere.r = v('a1');
+  else if(currentShape==='cylinder'){ dims.cylinder.r=v('a1'); dims.cylinder.h=v('a2'); }
+  else if(currentShape==='cone'){ dims.cone.r=v('a1'); dims.cone.h=v('a2'); }
+}
+
+/* ======================= UNFOLD / OPACITY ======================= */
+const unfoldRange = document.getElementById('unfoldRange');
+unfoldRange.addEventListener('input', ()=>{
+  unfoldT = unfoldRange.value/100;
+  document.getElementById('unfoldVal').textContent = unfoldRange.value+'%';
+  applyUnfold();
+  applyDisplayToggles();
+});
+function updateUnfoldAvailability(){
+  const shape = SHAPES.find(s=>s.id===currentShape);
+  const hint = document.getElementById('unfoldHint');
+  if(!shape.unfoldable){
+    unfoldRange.disabled = true;
+    hint.style.display='block';
+    hint.textContent = 'Đây là khối tròn xoay — không thể trải phẳng ra mặt giấy như khối đa diện.';
+  } else {
+    unfoldRange.disabled = false;
+    hint.style.display='none';
+  }
+}
+
+const opacRange = document.getElementById('opacRange');
+opacRange.addEventListener('input', ()=>{
+  opacity = +opacRange.value;
+  document.getElementById('opacVal').textContent = opacity.toFixed(2);
+  applyDisplayToggles();
+});
+
+/* ======================= AUTO ROTATE ======================= */
+const autoBtn = document.getElementById('autoBtn');
+autoBtn.addEventListener('click', ()=>{
+  autoPlay = !autoPlay;
+  autoBtn.textContent = autoPlay ? '⏸ Tạm dừng' : '▶ Tự động';
+});
+document.getElementById('speedRange').addEventListener('input', e=> autoSpeed = +e.target.value);
+
+/* ======================= VIEW CONTROLS ======================= */
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  rotX=-0.35; rotY=0.55; world.rotation.set(rotX,rotY,0); frameCamera();
+});
+const wireBtn = document.getElementById('wireBtn');
+wireBtn.addEventListener('click', ()=>{
+  wireOnly = !wireOnly;
+  wireBtn.classList.toggle('active', wireOnly);
+  applyDisplayToggles();
+});
+
+/* ======================= MODE TABS ======================= */
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    mode = tab.dataset.mode;
+    document.getElementById('exploreBlock').style.display = mode==='explore' ? 'block':'none';
+    document.getElementById('volumeBlock').style.display = mode==='volume' ? 'block':'none';
+    applyDisplayToggles();
+    updateInfoPanels();
+  });
+});
+
+/* ======================= CHIPS (Đỉnh / Cạnh / Mặt) ======================= */
+const chipRow = document.getElementById('chipRow');
+const CHIP_DEFS = [
+  {key:'verts', label:'Đỉnh', color:'#ff5566'},
+  {key:'edges', label:'Cạnh', color:'#ffffff'},
+  {key:'faces', label:'Mặt', color:'#3fd0e0'}
+];
+CHIP_DEFS.forEach(c=>{
+  const el = document.createElement('div');
+  el.className = 'chip on';
+  el.dataset.key = c.key;
+  el.innerHTML = `<div class="left"><span class="dot" style="background:${c.color}"></span>${c.label}</div>
+                  <div style="display:flex;align-items:center;gap:10px;"><span class="count" id="count-${c.key}">–</span><div class="switch"></div></div>`;
+  el.addEventListener('click', ()=>{
+    el.classList.toggle('on');
+    const on = el.classList.contains('on');
+    if(c.key==='verts') showVerts = on;
+    if(c.key==='edges') showEdges = on;
+    if(c.key==='faces') showFaces = on;
+    applyDisplayToggles();
+  });
+  chipRow.appendChild(el);
+});
+
+/* ======================= INFO / FORMULA PANEL ======================= */
+const COUNTS = {
+  cube:{v:8,e:12,f:6}, box:{v:8,e:12,f:6}, pyramid:{v:5,e:8,f:5},
+  sphere:{v:'0', e:'0 (mặt cong)', f:'1 (mặt cong)'},
+  cylinder:{v:'0', e:'2 (đường tròn)', f:'3 (2 đáy + 1 mặt cong)'},
+  cone:{v:'1 (đỉnh)', e:'1 (đường tròn)', f:'2 (1 đáy + 1 mặt cong)'}
+};
+function fmt(n){ return n.toLocaleString('vi-VN', {maximumFractionDigits:2}); }
+
+function updateInfoPanels(){
+  const c = COUNTS[currentShape];
+  document.getElementById('count-verts').textContent = c.v;
+  document.getElementById('count-edges').textContent = c.e;
+  document.getElementById('count-faces').textContent = c.f;
+
+  const shapeName = SHAPES.find(s=>s.id===currentShape).name;
+  document.getElementById('volTitle').textContent = shapeName;
+
+  let V=0,S=0,ve='',se='';
+  const PI = Math.PI;
+  if(currentShape==='cube'){
+    const a=dims.cube.a; V=a**3; S=6*a*a; ve='a³'; se='6a²';
+  } else if(currentShape==='box'){
+    const {w,h,d}=dims.box; V=w*h*d; S=2*(w*h+w*d+h*d); ve='w·h·d'; se='2(wh+wd+hd)';
+  } else if(currentShape==='pyramid'){
+    const {a,h}=dims.pyramid; const l=Math.sqrt(h*h+(a/2)**2);
+    V=(1/3)*a*a*h; S=a*a+2*a*l; ve='⅓·a²·h'; se='a² + 2·a·l';
+  } else if(currentShape==='sphere'){
+    const r=dims.sphere.r; V=(4/3)*PI*r**3; S=4*PI*r*r; ve='4/3·π·r³'; se='4·π·r²';
+  } else if(currentShape==='cylinder'){
+    const {r,h}=dims.cylinder; V=PI*r*r*h; S=2*PI*r*r+2*PI*r*h; ve='π·r²·h'; se='2πr² + 2πrh';
+  } else if(currentShape==='cone'){
+    const {r,h}=dims.cone; const l=Math.sqrt(r*r+h*h); V=(1/3)*PI*r*r*h; S=PI*r*r+PI*r*l; ve='⅓·π·r²·h'; se='πr² + πrl';
+  }
+  document.getElementById('volExpr').textContent = ve;
+  document.getElementById('areaExpr').textContent = se;
+  document.getElementById('volVal').textContent = fmt(V)+' cm³';
+  document.getElementById('areaVal').textContent = fmt(S)+' cm²';
+}
+
+/* ======================= INIT ======================= */
+document.getElementById('titlePill').textContent = SHAPES.find(s=>s.id===currentShape).name.toUpperCase();
+buildDimFields();
+rebuildShape();
+updateUnfoldAvailability();
+
+/* ======================= RENDER LOOP ======================= */
+function animate(){
+  requestAnimationFrame(animate);
+  if(autoPlay) rotY += 0.004*autoSpeed;
+  world.rotation.set(rotX, rotY, 0);
+  camera.position.set(0,0,camDist);
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
